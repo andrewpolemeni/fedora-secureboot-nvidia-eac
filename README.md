@@ -12,6 +12,17 @@ other rpm-ostree/bootc systems. Use UBlue packages that match your Fedora
 release, GPU, and exact running kernel; example versions below are from one
 Fedora 45 installation and will age.
 
+## Why a local akmods key exists
+
+When NVIDIA is installed as an akmod on a Secure Boot system, akmods builds
+the kernel module locally and signs it with a locally generated certificate.
+Enrolling that certificate as a MOK lets Secure Boot's kernel trust the
+locally signed module. A certificate name such as `fedora_<number>_<suffix>`
+is a generated identity, not proof that Fedora issued it. Fedora's
+[MOK documentation](https://docs.fedoraproject.org/en-US/quick-docs/mok-enrollment/)
+describes this self-signing flow and recommends deleting the key when it is
+no longer needed.
+
 ## 1. Install the matching UBlue NVIDIA packages
 
 Check the kernel and Secure Boot state:
@@ -27,12 +38,27 @@ current instructions. Confirm the certificate is the UBlue key already
 enrolled on the machine. An akmods certificate whose name contains `fedora`
 is a locally generated key, not the official Fedora Secure Boot CA.
 
-Install the UBlue NVIDIA add-ons/repository package, then replace the existing
-NVIDIA packages with the matching UBlue-signed kernel module and userspace
-packages in a single reviewed DNF transaction. Remove `akmod-nvidia` so it
-cannot regenerate modules signed with the local key. Do not accept a package
-transaction that removes the new driver or unrelated critical desktop
-packages.
+Use UBlue's [akmods NVIDIA artifacts](https://github.com/ublue-os/akmods) for
+the Fedora release and kernel. The `ublue-os-nvidia-addons` package supplies
+repository configuration; by default, those repositories are disabled. The
+upstream [`nvidia-install.sh`](https://github.com/ublue-os/akmods/blob/main/build_files/nvidia/nvidia-install.sh)
+shows how UBlue assembles its NVIDIA package set.
+
+For package-based Fedora KDE, install the matching add-ons package, then
+replace the current NVIDIA kernel module with the UBlue-signed kmod built for
+the exact running kernel. The old and replacement kmod packages can own
+identical paths, so swap them in the same DNF transaction. Next, remove
+`akmod-nvidia` without autoremove:
+
+```bash
+sudo dnf5 remove --no-autoremove akmod-nvidia
+```
+
+Finally, replace the RPM Fusion NVIDIA userspace packages with the matching
+UBlue/Negativo17 userspace set in a reviewed DNF transaction. Enable the
+UBlue NVIDIA repository for that transaction and disable conflicting
+RPM Fusion NVIDIA repositories. The package names and transaction vary by
+Fedora release; do not reuse old RPMs or remove the new driver.
 
 ## 2. Stop Nouveau from claiming the GPU
 
@@ -107,4 +133,5 @@ Boot enabled, and Fortnite launched after the local akmods MOK was removed.
 ## References
 
 - [Easy Anti-Cheat Linux v2 requirements](https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2)
-- [Universal Blue](https://universal-blue.org/)
+- [UBlue akmods NVIDIA artifacts and installer](https://github.com/ublue-os/akmods/tree/main/build_files/nvidia)
+- [Fedora MOK enrollment and deletion](https://docs.fedoraproject.org/en-US/quick-docs/mok-enrollment/)
